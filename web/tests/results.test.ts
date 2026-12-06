@@ -41,3 +41,29 @@ describe("live results", () => {
     expect(r.relationships.every((x) => x.corr !== null)).toBe(true);
   });
 });
+
+describe("descriptive extras", () => {
+  it("box plot summary matches NumPy (type 7 quartiles, Tukey whiskers)", async () => {
+    const { boxOf } = await import("@/lib/results");
+    const b = boxOf([0, 2, 3, 3, 4, 5, 5, 6, 7, 30]);
+    expect(b.q1).toBeCloseTo(3, 10); expect(b.median).toBeCloseTo(4.5, 10); expect(b.q3).toBeCloseTo(5.75, 10);
+    expect(b.min).toBe(0); expect(b.max).toBe(30); expect(b.whisker_low).toBe(0); expect(b.whisker_high).toBe(7); expect(b.outliers).toEqual([30]);
+  });
+  it("histograms and frequency tables account for every response", () => {
+    const r = buildResults(rows);
+    for (const h of r.histograms) expect(h.bins.reduce((a, b) => a + b.n, 0)).toBe(r.n);
+    for (const f of r.frequencies) { expect(f.rows.reduce((a, b) => a + b.n, 0)).toBe(r.n); expect(f.rows[4].cum_pct).toBeCloseTo(1, 10); }
+  });
+  it("hypothesis verdicts follow the tests", () => {
+    expect(buildResults(rows.slice(0, 12)).hypotheses.every((h) => h.verdict === "pending")).toBe(true);
+    const r = buildResults(rows);
+    for (const h of r.hypotheses) {
+      if (h.kind === "groups") expect(h.verdict).toBe(r.departmentTest!.significant ? "supported" : "not_supported");
+      else {
+        const c = r.correlations.find((x) => x.key === h.key)!;
+        const want = c.p_holm >= 0.05 ? "not_supported" : Math.sign(c.r) === h.direction ? "supported" : "opposite";
+        expect(h.verdict).toBe(want);
+      }
+    }
+  });
+});

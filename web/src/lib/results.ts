@@ -1,6 +1,6 @@
 import { classify, CLASSIFICATIONS, CLASSIFICATION_LABEL } from "./scoring";
 import { anova, describe, dunn, holm, kruskal, levene, regress, shapiroWilk, spearman, welchAnova, welchT, wilson, type Describe, type Regression } from "./stats";
-import { ACADEMIC_YEARS, DEPARTMENTS, ENGINEERING_MAJORS, GROUPS, PREDICTORS, RESPONSIBILITY_CATEGORIES, SOURCES, TARGET_GROUPS, groupOf, type Group, type ResponseRow } from "./survey";
+import { ACADEMIC_YEARS, DEPARTMENTS, ENGINEERING_MAJORS, FREQUENCY, GROUPS, PREDICTORS, STRESS_LABELS, RESPONSIBILITY_CATEGORIES, SOURCES, TARGET_GROUPS, groupOf, type Group, type ResponseRow } from "./survey";
 
 export const TARGET_TOTAL = 160;
 export const TARGET_PER_GROUP = 30;
@@ -37,6 +37,50 @@ const BINS: Record<string, Bin[]> = {
     { label: "7–7.5", test: (v) => v >= 7 && v < 8 }, { label: "8+", test: (v) => v >= 8 },
   ],
 };
+BINS.planning_minutes = [
+  { label: "0", test: (v) => v === 0 }, { label: "1–14", test: (v) => v > 0 && v < 15 }, { label: "15–29", test: (v) => v >= 15 && v < 30 },
+  { label: "30–59", test: (v) => v >= 30 && v < 60 }, { label: "60–119", test: (v) => v >= 60 && v < 120 }, { label: "120+", test: (v) => v >= 120 },
+];
+
+/** Five-number summary for a box plot. Whiskers reach the furthest value within 1.5 × IQR of the box (Tukey); values beyond are outliers. */
+export type Box = { min: number; q1: number; median: number; q3: number; max: number; iqr: number; whisker_low: number; whisker_high: number; outliers: number[] };
+export function boxOf(x: number[]): Box {
+  const d = describe(x), s = [...x].sort((a, b) => a - b), iqr = d.q3 - d.q1;
+  const loFence = d.q1 - 1.5 * iqr, hiFence = d.q3 + 1.5 * iqr;
+  const inside = s.filter((v) => v >= loFence && v <= hiFence);
+  return { min: s[0], q1: d.q1, median: d.median, q3: d.q3, max: s[s.length - 1], iqr, whisker_low: inside[0] ?? d.q1, whisker_high: inside[inside.length - 1] ?? d.q3, outliers: s.filter((v) => v < loFence || v > hiFence) };
+}
+
+/** Variables summarized on the Results page: the outcome first, then every predictor. */
+export const NUMERIC_VARS = [
+  { key: "stress", label: "Stress (1–5)", short: "Stress", unit: "rating 1–5" },
+  ...PREDICTORS.map((p) => ({ key: p.key as string, label: p.label as string, short: p.short as string, unit: p.key === "planning_minutes" ? "minutes per day" : p.key === "sleep_hours" ? "hours per night" : p.key === "task_switching" || p.key === "deadline_worry" ? "rating 1–5" : p.key === "responsibilities" ? "categories (0–8)" : "hours, past 7 days" })),
+];
+/** Variables shown as histograms (measured quantities, not 1–5 ratings). */
+export const HISTOGRAM_VARS = ["class_hours", "study_hours", "work_hours", "responsibilities", "planning_minutes", "sleep_hours"] as const;
+/** 1–5 rating questions shown as frequency tables. */
+export const RATING_VARS = [
+  { key: "stress", label: "Q3. Stress", levels: STRESS_LABELS },
+  { key: "task_switching", label: "Q8. Task switching", levels: FREQUENCY },
+  { key: "deadline_worry", label: "Q9. Deadline worry", levels: FREQUENCY },
+] as const;
+
+/**
+ * The study's hypotheses. Each correlation hypothesis is tested two-sided with
+ * Spearman's rho (Holm-adjusted across all eight factors); it counts as supported
+ * only when the adjusted p is below alpha AND the relationship runs in the predicted direction.
+ */
+export const HYPOTHESES = [
+  { id: "H1", kind: "groups" as const, title: "Stress differs across majors", claim: "Perceived stress differs between Engineering, Computer Science, Political Science and Biological Sciences students.", h0: "All four groups have the same distribution of stress ratings.", h1: "At least one group’s stress ratings differ.", test: "Kruskal–Wallis (primary), one-way ANOVA (supplementary)" },
+  { id: "H2a", kind: "corr" as const, key: "class_hours", direction: 1, title: "Class and lab hours", claim: "Students who spend more hours in classes and labs report higher stress.", h0: "ρ = 0", h1: "ρ ≠ 0 (predicted positive)", test: "Spearman’s ρ, Holm-adjusted" },
+  { id: "H2b", kind: "corr" as const, key: "study_hours", direction: 1, title: "Study hours", claim: "Students who spend more hours studying outside class report higher stress.", h0: "ρ = 0", h1: "ρ ≠ 0 (predicted positive)", test: "Spearman’s ρ, Holm-adjusted" },
+  { id: "H3", kind: "corr" as const, key: "work_hours", direction: 1, title: "Paid work hours", claim: "Students who work more paid hours report higher stress.", h0: "ρ = 0", h1: "ρ ≠ 0 (predicted positive)", test: "Spearman’s ρ, Holm-adjusted" },
+  { id: "H4", kind: "corr" as const, key: "responsibilities", direction: 1, title: "Responsibilities", claim: "Students with more types of outside responsibilities report higher stress.", h0: "ρ = 0", h1: "ρ ≠ 0 (predicted positive)", test: "Spearman’s ρ, Holm-adjusted" },
+  { id: "H5", kind: "corr" as const, key: "task_switching", direction: 1, title: "Task switching", claim: "Students who switch between responsibilities more often report higher stress.", h0: "ρ = 0", h1: "ρ ≠ 0 (predicted positive)", test: "Spearman’s ρ, Holm-adjusted" },
+  { id: "H6", kind: "corr" as const, key: "sleep_hours", direction: -1, title: "Sleep", claim: "Students who sleep fewer hours report higher stress.", h0: "ρ = 0", h1: "ρ ≠ 0 (predicted negative)", test: "Spearman’s ρ, Holm-adjusted" },
+];
+export type Verdict = "supported" | "not_supported" | "opposite" | "pending";
+
 export const RELATIONSHIPS = [
   { key: "class_hours", title: "Class and lab hours vs. stress", axis: "Hours in classes and labs, past 7 days" },
   { key: "study_hours", title: "Study hours vs. stress", axis: "Study hours outside class, past 7 days" },
@@ -46,12 +90,12 @@ export const RELATIONSHIPS = [
   { key: "sleep_hours", title: "Sleep vs. stress", axis: "Average hours of sleep per night" },
 ] as const;
 
-export type GroupStat = { value: string; label: string; color?: string; n: number | null; stats: Describe | null };
+export type GroupStat = { value: string; label: string; color?: string; n: number | null; stats: Describe | null; box: Box | null };
 
 function groupStats(rows: ResponseRow[], groups: readonly { value: string; label: string; color?: string }[], pick: (r: ResponseRow) => string): GroupStat[] {
   return groups.map((g) => {
     const s = stressOf(rows.filter((r) => pick(r) === g.value));
-    return { value: g.value, label: g.label, color: g.color, n: count(s.length), stats: s.length >= MIN_GROUP ? describe(s) : null };
+    return { value: g.value, label: g.label, color: g.color, n: count(s.length), stats: s.length >= MIN_GROUP ? describe(s) : null, box: s.length >= MIN_GROUP ? boxOf(s) : null };
   });
 }
 
@@ -102,7 +146,16 @@ export function buildResults(rows: ResponseRow[]) {
 
   /* descriptive statistics */
   const descriptives = n >= MIN_GROUP
-    ? [{ key: "stress", label: "Stress (1–5)" }, ...PREDICTORS.map((p) => ({ key: p.key, label: p.label }))].map((v) => ({ ...v, stats: describe(rows.map((r) => Number(r[v.key as keyof ResponseRow]))) }))
+    ? NUMERIC_VARS.map((v) => { const x = rows.map((r) => Number(r[v.key as keyof ResponseRow])); return { ...v, stats: describe(x), box: boxOf(x) }; })
+    : [];
+  const histograms = n >= MIN_GROUP
+    ? HISTOGRAM_VARS.map((key) => { const v = NUMERIC_VARS.find((x) => x.key === key)!; return { key, label: v.label, short: v.short, unit: v.unit, bins: BINS[key].map((b) => ({ label: b.label, n: rows.filter((r) => b.test(Number(r[key]))).length })) }; })
+    : [];
+  const frequencies = n >= MIN_GROUP
+    ? RATING_VARS.map((v) => {
+        let cum = 0;
+        return { key: v.key, label: v.label, rows: v.levels.map((lvl, i) => { const k = rows.filter((r) => Number(r[v.key as keyof ResponseRow]) === i + 1).length; cum += k; return { value: i + 1, label: lvl, n: k, pct: k / n, cum_pct: cum / n }; }) };
+      })
     : [];
   // Eight relationships are tested at once, so p-values are Holm-adjusted for multiple comparisons.
   const rawCorr = n >= MIN_CORR ? PREDICTORS.map((p) => ({ key: p.key as string, label: p.label, ...spearman(rows.map((r) => Number(r[p.key])), stressOf(rows)) })) : [];
@@ -152,6 +205,18 @@ export function buildResults(rows: ResponseRow[]) {
     })(),
   };
 
+  /* hypothesis verdicts, worked out from the tests above (never set by hand) */
+  const hypotheses = HYPOTHESES.map((h) => {
+    if (h.kind === "groups") {
+      const t = departmentTest;
+      const verdict: Verdict = !t ? "pending" : t.significant ? "supported" : "not_supported";
+      return { ...h, verdict, groups: t ? t.groups : null, kruskal: t ? t.kruskal : null, anova: t ? t.anova : null, corr: null };
+    }
+    const c = correlations.find((x) => x.key === h.key) ?? null;
+    const verdict: Verdict = !c ? "pending" : c.p_holm < ALPHA ? (Math.sign(c.r) === h.direction ? "supported" : "opposite") : "not_supported";
+    return { ...h, verdict, corr: c, groups: null, kruskal: null, anova: null };
+  });
+
   return {
     n, target: TARGET_TOTAL, targetPerGroup: TARGET_PER_GROUP, groupsAtTarget, targetGroups: TARGET_GROUPS.length,
     departments, groupCounts,
@@ -162,7 +227,7 @@ export function buildResults(rows: ResponseRow[]) {
     categories: n >= MIN_COUNT ? RESPONSIBILITY_CATEGORIES.map((c) => ({ value: c.value, label: c.label, n: count(rows.filter((r) => r.responsibility_categories.includes(c.value)).length) })) : null,
     years: ACADEMIC_YEARS.map((y) => ({ value: y.value, label: y.label, n: count(rows.filter((r) => r.academic_year === y.value).length) })),
     relationships: relationships.map((rel) => (rel.corr ? { ...rel, corr: { ...rel.corr, p_holm: holmFor(rel.key) } } : { ...rel, corr: null })), sources: n >= MIN_COUNT ? sources : null,
-    descriptives, correlations, departmentTest, regression, minRegression, regressionN: modelRows.length, engineering,
+    descriptives, histograms, frequencies, hypotheses, correlations, departmentTest, regression, minRegression, regressionN: modelRows.length, engineering,
   };
 }
 export type Results = ReturnType<typeof buildResults>;
