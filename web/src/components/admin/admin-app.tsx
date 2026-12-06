@@ -80,12 +80,11 @@ export function AdminApp({ email }: { email: string }) {
         {!health ? <p className="mt-3 text-sm text-ink-faint">Checking…</p> : health.ok ? (
           <>
             <p className="mt-3 text-[0.9375rem]"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#8FB083]" />Connected to <b className="font-mono text-sm">{String(health.host)}</b>, table <span className="font-mono text-sm">{String(health.table)}</span>. Checked {new Date(String(health.checkedAt)).toLocaleTimeString()} ({String(health.ms)} ms).</p>
-            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-5">
-              {[["Stored in total", health.total], ["In the study", health.study], ["Flagged", health.flagged], ["Test records", health.tests], ["Different browsers", health.browsers]].map(([k, v]) => (
+            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-4">
+              {[["Stored in total", health.total], ["In the study", health.study], ["Flagged", health.flagged], ["Test records", health.tests]].map(([k, v]) => (
                 <div key={String(k)}><dt className="text-ink-faint">{k}</dt><dd className="font-serif text-2xl">{String(v)}</dd></div>
               ))}
             </dl>
-            <p className="mt-3 text-sm text-ink-faint">Latest submission: {health.latest ? new Date(String(health.latest)).toLocaleString() : "none yet"}. To confirm storage across devices, submit a test from your phone (open the survey with <span className="font-mono">?test=1</span>), then press “Check again” here on your laptop: the test count should go up.</p>
           </>
         ) : <p className="mt-3 text-[0.9375rem] text-burgundy-light">Not connected{health.host ? ` (${String(health.host)})` : ""}: {String(health.error)}. Check the Supabase variables in Vercel.</p>}
       </section>
