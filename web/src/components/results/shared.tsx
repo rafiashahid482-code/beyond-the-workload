@@ -12,6 +12,7 @@ import { PREDICTORS, groupLabel } from "@/lib/survey";
 import { Button } from "@/components/ui/button";
 import { useCompleted } from "@/lib/completion";
 import { SectionNav, SectionPager } from "@/components/research/section-nav";
+import { usePresentation } from "@/lib/presentation";
 
 export type Payload = Results & { updatedAt: string };
 export const REFRESH_MS = 30_000;
@@ -19,6 +20,31 @@ export const RED = "#D35A6E";
 export const MUTED = "#8C847B";
 /** Chart text sized for a classroom projector. */
 export const AXIS = { stroke: "#3A3230", tick: { fill: "#C7BBAE", fontSize: 14 } };
+
+/** Axis, label and height settings for charts, enlarged in presentation mode. */
+export function useChart() {
+  const on = usePresentation();
+  const fs = (base: number) => (on ? Math.round(base * 1.3) : base);
+  return {
+    on, fs, h: (base: number) => Math.round(base * (on ? 1.35 : 1)),
+    axis: { stroke: "#3A3230", tick: { fill: "#D7CCC0", fontSize: fs(14) } },
+    yTitle: (value: string) => ({ value, angle: -90, position: "insideLeft" as const, offset: 14, style: { textAnchor: "middle" as const, fill: "#C7BBAE", fontSize: fs(13) } }),
+  };
+}
+
+/** Our reporting rule for a minimum sample size. A rule we chose, not a guarantee of reliability. */
+export const ruleText = (min: number, what = "responses", current?: number) =>
+  `Our reporting rule: shown once there are at least ${min} ${what}${current !== undefined ? ` (currently ${current})` : ""}. This is a minimum we set for the study, not a guarantee that the result is reliable.`;
+
+/** One- or two-sentence explanation of a result in everyday language. */
+export function Plain({ children }: { children: React.ReactNode }) {
+  return <p className="mt-3 border-l-2 border-burgundy/60 pl-3 text-base leading-relaxed text-ink-soft"><b className="font-semibold text-ink">In plain terms: </b>{children}</p>;
+}
+
+/** Sample size line shown directly under a graph. */
+export function SampleSize({ children }: { children: React.ReactNode }) {
+  return <p className="mt-2 text-[0.9375rem] font-medium tabular-nums text-ink-soft">{children}</p>;
+}
 export const TOOLTIP = {
   contentStyle: { background: "#231E1D", border: "1px solid #3A3230", color: "#F1E9E0", fontSize: 14 },
   itemStyle: { color: "#F1E9E0" }, labelStyle: { color: "#C7BBAE" }, cursor: { fill: "rgba(232,137,154,0.08)" },
@@ -32,6 +58,8 @@ export const fp = (p: number | null | undefined) => { const v = fpv(p); return v
 export const pct = (v: number, d = 0) => `${(v * 100).toFixed(d)}%`;
 export const sig = (p: number) => p < 0.05;
 export const strength = (r: number) => { const a = Math.abs(r); return a < 0.1 ? "almost no" : a < 0.3 ? "a weak" : a < 0.5 ? "a moderate" : "a strong"; };
+/** Rough size words for ε² (Kruskal–Wallis effect size). */
+export const epsLabel = (e: number) => (e < 0.01 ? "a negligible" : e < 0.06 ? "a small" : e < 0.14 ? "a moderate" : "a large");
 export const predLabel = (k: string) => (k.startsWith("group:") ? groupLabel(k.slice(6)) : PREDICTORS.find((p) => p.key === k)?.label ?? k);
 
 /** Live results from the database, refreshed every 30 seconds. */
@@ -111,11 +139,13 @@ function ResultsLocked({ n }: { n: number }) {
   );
 }
 
-export function Card({ title, note, children, className = "" }: { title: string; note?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Card({ title, note, n, plain, children, className = "" }: { title: string; note?: React.ReactNode; n?: React.ReactNode; plain?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 rounded-[3px] border border-rule bg-card p-5 sm:p-6 ${className}`}>
+    <section className={`min-w-0 break-inside-avoid rounded-[3px] border border-rule bg-card p-5 sm:p-6 ${className}`}>
       <h2 className="font-serif text-[1.45rem] leading-snug">{title}</h2>
       <div className="mt-3">{children}</div>
+      {n && <SampleSize>{n}</SampleSize>}
+      {plain && <Plain>{plain}</Plain>}
       {note && <p className="mt-3 text-sm leading-relaxed text-ink-faint">{note}</p>}
     </section>
   );
@@ -186,6 +216,9 @@ export function ComparisonDetails({ c, what }: { c: Comparison; what: string }) 
         ["Welch’s ANOVA", "Supplementary", `F = ${f(c.welch.F)}`, `${c.welch.df1}, ${f(c.welch.df2, 1)}`, fpv(c.welch.p), ""],
       ]} />
       <p><b>Result.</b> The Kruskal–Wallis test is {c.significant ? <b>statistically significant</b> : "not statistically significant"} (H = {f(c.kruskal.H)}, p {fp(c.kruskal.p)}, ε² = {f(c.kruskal.epsilon2, 3)}). {c.significant ? "At least one group’s stress ratings differ from another’s; the pairwise tests below show which." : "This sample does not show a clear difference between groups, which is not the same as showing they are identical."}</p>
+      <Plain>{c.significant
+        ? <>Stress ratings were not the same across these groups: a difference this large would be unlikely if the groups really had the same stress levels. The effect size (ε² = {f(c.kruskal.epsilon2, 3)}) says group membership accounts for {epsLabel(c.kruskal.epsilon2)} share of the differences in stress ranks.</>
+        : <>The groups’ stress ratings were similar enough that the differences we see could easily come from chance. Group membership accounts for {epsLabel(c.kruskal.epsilon2)} share of the differences in stress ranks (ε² = {f(c.kruskal.epsilon2, 3)}).</>}</Plain>
       {c.pairwise && (
         <>
           <p><b>Pairwise follow-up.</b> Dunn’s test for each pair of groups, with Holm’s correction because several pairs are tested at once.</p>

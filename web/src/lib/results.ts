@@ -1,3 +1,4 @@
+import { ordinalLogit, type OrdinalModel } from "./ordinal";
 import { classify, CLASSIFICATIONS, CLASSIFICATION_LABEL } from "./scoring";
 import { anova, describe, dunn, holm, kruskal, levene, regress, shapiroWilk, spearman, welchAnova, welchT, wilson, type Describe, type Regression } from "./stats";
 import { ACADEMIC_YEARS, DEPARTMENTS, ENGINEERING_MAJORS, FREQUENCY, GROUPS, PREDICTORS, STRESS_LABELS, RESPONSIBILITY_CATEGORIES, SOURCES, TARGET_GROUPS, groupOf, type Group, type ResponseRow } from "./survey";
@@ -71,7 +72,7 @@ export const RATING_VARS = [
  * only when the adjusted p is below alpha AND the relationship runs in the predicted direction.
  */
 export const HYPOTHESES = [
-  { id: "H1", kind: "groups" as const, title: "Stress differs across majors", claim: "Perceived stress differs between Engineering, Computer Science, Political Science and Biological Sciences students.", h0: "All four groups have the same distribution of stress ratings.", h1: "At least one group’s stress ratings differ.", test: "Kruskal–Wallis (primary), one-way ANOVA (supplementary)" },
+  { id: "H1", kind: "groups" as const, title: "Stress differs across majors", claim: "Perceived stress differs between Engineering, Computer Science, Political Science and Biological Sciences students.", h0: "All four groups have the same distribution of stress ratings.", h1: "At least one group’s stress ratings differ.", test: "Kruskal–Wallis with tie correction (primary), one-way ANOVA (supplementary)" },
   { id: "H2a", kind: "corr" as const, key: "class_hours", direction: 1, title: "Class and lab hours", claim: "Students who spend more hours in classes and labs report higher stress.", h0: "ρ = 0", h1: "ρ ≠ 0 (predicted positive)", test: "Spearman’s ρ, Holm-adjusted" },
   { id: "H2b", kind: "corr" as const, key: "study_hours", direction: 1, title: "Study hours", claim: "Students who spend more hours studying outside class report higher stress.", h0: "ρ = 0", h1: "ρ ≠ 0 (predicted positive)", test: "Spearman’s ρ, Holm-adjusted" },
   { id: "H3", kind: "corr" as const, key: "work_hours", direction: 1, title: "Paid work hours", claim: "Students who work more paid hours report higher stress.", h0: "ρ = 0", h1: "ρ ≠ 0 (predicted positive)", test: "Spearman’s ρ, Holm-adjusted" },
@@ -121,6 +122,24 @@ function compareGroups(samples: { label: string; values: number[] }[]) {
 }
 export type Comparison = ReturnType<typeof compareGroups>;
 
+/**
+ * Codes stress ratings 0 … J−1 for the ordinal model. A level with fewer than
+ * `min` responses is merged into its neighbor (the smaller one, for middle levels).
+ */
+export function mergeSparse(values: number[], min: number) {
+  let groups = [1, 2, 3, 4, 5].map((v) => [v]).filter((g) => values.some((x) => g.includes(x)));
+  const size = (g: number[]) => values.filter((x) => g.includes(x)).length;
+  while (groups.length > 2) {
+    const i = groups.findIndex((g) => size(g) < min);
+    if (i < 0) break;
+    const j = i === 0 ? 1 : i === groups.length - 1 ? i - 1 : size(groups[i - 1]) <= size(groups[i + 1]) ? i - 1 : i + 1;
+    const [a, b] = [Math.min(i, j), Math.max(i, j)];
+    groups = [...groups.slice(0, a), [...groups[a], ...groups[b]], ...groups.slice(b + 1)];
+  }
+  const codes = values.map((x) => groups.findIndex((g) => g.includes(x)));
+  return { codes, levels: groups.map((g) => (g.length === 1 ? `${g[0]}` : `${g[0]}–${g[g.length - 1]}`)) };
+}
+
 export function buildResults(rows: ResponseRow[]) {
   const n = rows.length;
   const byGroup = (g: Group) => rows.filter((r) => groupOf(r.department) === g);
@@ -163,9 +182,18 @@ export function buildResults(rows: ResponseRow[]) {
   const correlations = rawCorr.map((c, i) => ({ ...c, p_holm: corrHolm[i] }));
   const holmFor = (key: string) => correlations.find((c) => c.key === key)?.p_holm ?? NaN;
 
-  /* department comparison: the four target groups with enough responses */
+  /*
+   * Department comparison. H1 is about all four target departments, so it is only
+   * tested once every one of them meets the reporting rule. With two or three
+   * eligible departments, the same test is reported separately as a partial
+   * comparison that does not count as a test of H1.
+   */
   const eligible = TARGET_GROUPS.filter((g) => byGroup(g).length >= MIN_GROUP);
-  const departmentTest = eligible.length >= 2 ? compareGroups(eligible.map((g) => ({ label: GROUPS.find((x) => x.value === g)!.label, values: stressOf(byGroup(g)) }))) : null;
+  const runComparison = () => compareGroups(eligible.map((g) => ({ label: GROUPS.find((x) => x.value === g)!.label, values: stressOf(byGroup(g)) })));
+  const departmentTest = eligible.length === TARGET_GROUPS.length ? runComparison() : null;
+  const partialDepartmentTest = eligible.length >= 2 && eligible.length < TARGET_GROUPS.length
+    ? { ...runComparison(), missing: TARGET_GROUPS.filter((g) => !eligible.includes(g)).map((g) => GROUPS.find((x) => x.value === g)!.label) }
+    : null;
 
   /* multiple regression: stress on every predictor, plus department indicators */
   const levels = GROUPS.map((g) => g.value).filter((g) => byGroup(g).length >= MIN_GROUP);
@@ -175,6 +203,7 @@ export function buildResults(rows: ResponseRow[]) {
   const k = PREDICTORS.length + dummies.length;
   const minRegression = Math.max(50, 10 * k);
   let regression: (Regression & { reference: string; dummies: string[]; excluded: number }) | null = null;
+  let ordinal: (OrdinalModel & { reference: string; levelLabels: string[]; stable: boolean; proportionalOdds: boolean | null }) | null = null;
   if (modelRows.length >= minRegression) {
     const X = modelRows.map((r) => [...PREDICTORS.map((p) => Number(r[p.key])), ...dummies.map((g) => (groupOf(r.department) === g ? 1 : 0))]);
     const names = [...PREDICTORS.map((p) => p.key as string), ...dummies.map((g) => `group:${g}`)];
@@ -186,6 +215,22 @@ export function buildResults(rows: ResponseRow[]) {
       idx.forEach((i, j) => ((m.coefs[i] as typeof m.coefs[number] & { p_holm?: number }).p_holm = adj[j]));
     }
     if (m) regression = { ...m, checks: { ...m.checks, residuals: m.checks.residuals.slice(0, 400) }, reference: ref, dummies, excluded: n - modelRows.length };
+
+    /*
+     * Primary multivariable model: proportional-odds ordinal logistic regression,
+     * which respects that stress is an ordered 1–5 rating. Stress levels with
+     * fewer than MIN_GROUP responses are merged with their neighbor so every
+     * cut-point, and the Brant check, can be estimated.
+     */
+    const { codes, levels: modelLevels } = mergeSparse(stressOf(modelRows), MIN_GROUP);
+    const om = ordinalLogit(codes, X, names);
+    if (om) {
+      const idx = om.coefs.map((c, i) => (PREDICTORS.some((p) => p.key === c.term) ? i : -1)).filter((i) => i >= 0);
+      const adj = holm(idx.map((i) => om.coefs[i].p));
+      idx.forEach((i, j) => (om.coefs[i].p_holm = adj[j]));
+      const stable = om.converged && om.coefs.every((c) => Number.isFinite(c.se) && Math.abs(Math.log(c.or_sd)) < 10);
+      ordinal = { ...om, reference: ref, levelLabels: modelLevels, stable, proportionalOdds: om.brant ? om.brant.p >= ALPHA : null };
+    }
   }
 
   /* engineering subsection: ISE compared with each other engineering major */
@@ -227,7 +272,7 @@ export function buildResults(rows: ResponseRow[]) {
     categories: n >= MIN_COUNT ? RESPONSIBILITY_CATEGORIES.map((c) => ({ value: c.value, label: c.label, n: count(rows.filter((r) => r.responsibility_categories.includes(c.value)).length) })) : null,
     years: ACADEMIC_YEARS.map((y) => ({ value: y.value, label: y.label, n: count(rows.filter((r) => r.academic_year === y.value).length) })),
     relationships: relationships.map((rel) => (rel.corr ? { ...rel, corr: { ...rel.corr, p_holm: holmFor(rel.key) } } : { ...rel, corr: null })), sources: n >= MIN_COUNT ? sources : null,
-    descriptives, histograms, frequencies, hypotheses, correlations, departmentTest, regression, minRegression, regressionN: modelRows.length, engineering,
+    descriptives, histograms, frequencies, hypotheses, correlations, departmentTest, partialDepartmentTest, ordinal, eligibleDepartments: eligible.length, regression, minRegression, regressionN: modelRows.length, engineering,
   };
 }
 export type Results = ReturnType<typeof buildResults>;

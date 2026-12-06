@@ -67,3 +67,30 @@ describe("descriptive extras", () => {
     }
   });
 });
+
+describe("H1 and the ordinal model", () => {
+  it("tests H1 only when all four departments meet the reporting rule; otherwise reports a partial comparison", async () => {
+    const full = buildResults(rows);
+    expect(full.departmentTest?.groups.length).toBe(4);
+    expect(full.partialDepartmentTest).toBeNull();
+    const fewBio = rows.filter((r, i) => r.department !== "bio" || i % 5 === 0);
+    const part = buildResults(fewBio);
+    expect(part.departmentTest).toBeNull();
+    expect(part.partialDepartmentTest?.groups.length).toBe(3);
+    expect(part.partialDepartmentTest?.missing).toEqual(["Biological Sciences"]);
+    expect(part.hypotheses.find((h) => h.id === "H1")!.verdict).toBe("pending");
+  });
+  it("fits the proportional-odds model with Brant check once the regression rule is met", () => {
+    const r = buildResults(rows);
+    expect(r.ordinal).not.toBeNull();
+    expect(r.ordinal!.converged).toBe(true);
+    expect(r.ordinal!.coefs.length).toBe(8 + 3);
+    expect(r.ordinal!.brant).not.toBeNull();
+    expect(buildResults(rows.slice(0, 30)).ordinal).toBeNull();
+  });
+  it("merges sparse stress levels before modelling", async () => {
+    const { mergeSparse } = await import("@/lib/results");
+    const m = mergeSparse([1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5], 5);
+    expect(m.levels).toEqual(["1–2", "3", "4–5"]);
+  });
+});

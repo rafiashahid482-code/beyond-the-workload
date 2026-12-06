@@ -1,22 +1,47 @@
 "use client";
-import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Box } from "@/lib/results";
-import { AXIS, RED, TOOLTIP, f } from "./shared";
+import { RED, TOOLTIP, f, useChart } from "./shared";
 
-/** Histogram: adjacent bars of response counts per range. */
-export function Histogram({ bins, axis, color = RED, height = 230 }: { bins: { label: string; n: number }[]; axis: string; color?: string; height?: number }) {
+/** Bar chart of response counts per category, with axis titles. Used for histograms and frequency charts. */
+export function CountBars({ bins, xTitle, color = RED, colors, height = 240, gap = 1 }: { bins: { label: string; n: number; name?: string }[]; xTitle: string; color?: string; colors?: string[]; height?: number; gap?: number | string }) {
+  const c = useChart();
   return (
     <>
-      <ResponsiveContainer width="100%" height={height}>
-        <BarChart data={bins} margin={{ top: 22, left: -18, right: 6 }} barCategoryGap={1}>
+      <ResponsiveContainer width="100%" height={c.h(height)}>
+        <BarChart data={bins} margin={{ top: 26, left: 8, right: 6, bottom: 2 }} barCategoryGap={gap}>
           <CartesianGrid vertical={false} stroke="#3A3230" />
-          <XAxis dataKey="label" {...AXIS} tickLine={false} interval={0} tick={{ ...AXIS.tick, fontSize: 13 }} />
-          <YAxis allowDecimals={false} {...AXIS} tickLine={false} axisLine={false} />
-          <Tooltip {...TOOLTIP} formatter={(v) => [v, "Responses"]} />
-          <Bar dataKey="n" fill={color} isAnimationActive={false}><LabelList dataKey="n" position="top" fontSize={14} fill="#C7BBAE" /></Bar>
+          <XAxis dataKey="label" {...c.axis} tickLine={false} interval={0} tick={{ ...c.axis.tick, fontSize: c.fs(13) }} />
+          <YAxis allowDecimals={false} {...c.axis} tickLine={false} axisLine={false} width={c.fs(50)} label={c.yTitle("Number of students")} />
+          <Tooltip {...TOOLTIP} labelFormatter={(l, p) => p?.[0]?.payload?.name ?? l} formatter={(v) => [v, "Students"]} />
+          <Bar dataKey="n" fill={color} isAnimationActive={false}>
+            {colors && bins.map((b, i) => <Cell key={b.label} fill={colors[i]} />)}
+            <LabelList dataKey="n" position="top" fontSize={c.fs(14)} fill="#D7CCC0" />
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
-      <p className="text-center text-sm text-ink-faint">{axis}</p>
+      <p className="text-center text-[0.9375rem] text-ink-soft">{xTitle}</p>
+    </>
+  );
+}
+/** Histogram: adjacent bars of response counts per range. */
+export const Histogram = ({ bins, axis, color }: { bins: { label: string; n: number }[]; axis: string; color?: string }) => <CountBars bins={bins} xTitle={axis} color={color} />;
+
+/** Average stress (1–5) for each range of a factor. */
+export function MeanBars({ bins, xTitle, height = 220 }: { bins: { label: string; mean: number | null; n: number | null }[]; xTitle: string; height?: number }) {
+  const c = useChart();
+  return (
+    <>
+      <ResponsiveContainer width="100%" height={c.h(height)}>
+        <BarChart data={bins.map((b) => ({ label: b.label, mean: b.mean === null ? null : +b.mean.toFixed(2), n: b.n }))} margin={{ top: 26, left: 8, right: 4, bottom: 2 }}>
+          <CartesianGrid vertical={false} stroke="#3A3230" />
+          <XAxis dataKey="label" {...c.axis} tickLine={false} interval={0} tick={{ ...c.axis.tick, fontSize: c.fs(12) }} />
+          <YAxis domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} {...c.axis} tickLine={false} axisLine={false} width={c.fs(46)} label={c.yTitle("Average stress (1–5)")} />
+          <Tooltip {...TOOLTIP} formatter={(v, _k, item) => [`${v} (n = ${item.payload.n})`, "Average stress"]} />
+          <Bar dataKey="mean" fill={RED} isAnimationActive={false}><LabelList dataKey="mean" position="top" fontSize={c.fs(13)} fill="#D7CCC0" /></Bar>
+        </BarChart>
+      </ResponsiveContainer>
+      <p className="text-center text-[0.9375rem] text-ink-soft">{xTitle}</p>
     </>
   );
 }
@@ -25,7 +50,7 @@ export function Histogram({ bins, axis, color = RED, height = 230 }: { bins: { l
  * Horizontal box plots on one shared axis. Box = middle 50% (Q1 to Q3), line = median,
  * whiskers = furthest values within 1.5 × IQR, dots = outliers.
  */
-export function BoxPlots({ items, domain, ticks, decimals = 1 }: { items: { label: string; sub?: string; box: Box | null; color?: string; note?: string }[]; domain: [number, number]; ticks: number[]; decimals?: number }) {
+export function BoxPlots({ items, domain, ticks, decimals = 1, axisTitle }: { items: { label: string; sub?: string; box: Box | null; color?: string; note?: string }[]; domain: [number, number]; ticks: number[]; decimals?: number; axisTitle?: string }) {
   const [lo, hi] = domain;
   const at = (v: number) => `${Math.max(0, Math.min(100, ((v - lo) / (hi - lo || 1)) * 100))}%`;
   const cols = "grid grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]";
@@ -48,8 +73,11 @@ export function BoxPlots({ items, domain, ticks, decimals = 1 }: { items: { labe
       ))}
       <div className={cols}>
         <span />
-        <div className="relative h-5 border-t border-rule text-[0.8125rem] text-ink-faint">
-          {ticks.map((t) => <span key={t} className="absolute top-1 -translate-x-1/2 tabular-nums" style={{ left: at(t) }}>{t}</span>)}
+        <div>
+          <div className="relative h-6 border-t border-rule text-[0.9375rem] text-ink-soft">
+            {ticks.map((t) => <span key={t} className="absolute top-1 -translate-x-1/2 tabular-nums" style={{ left: at(t) }}>{t}</span>)}
+          </div>
+          {axisTitle && <p className="mt-1 text-center text-[0.9375rem] text-ink-soft">{axisTitle}</p>}
         </div>
       </div>
     </div>

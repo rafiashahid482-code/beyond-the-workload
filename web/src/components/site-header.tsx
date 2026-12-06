@@ -11,7 +11,7 @@ export function SiteHeader() {
   const done = useCompleted();
   const inResearch = ["/methodology", "/analysis", "/findings"].some((p) => path.startsWith(p));
   return (
-    <header className="border-b border-rule">
+    <header className="no-print border-b border-rule">
       <div className="page flex h-16 items-center justify-between gap-4">
         <Link href="/" className="font-serif text-[1.3rem] leading-none tracking-[-0.01em] text-ink">Beyond the Workload</Link>
         <nav aria-label="Main" className="flex items-center gap-4 sm:gap-5">

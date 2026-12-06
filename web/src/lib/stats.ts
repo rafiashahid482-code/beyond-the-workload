@@ -243,7 +243,7 @@ export function shapiroWilk(data: number[]): { W: number; p: number } | null {
 }
 
 /* ---------- multiple regression (OLS) ---------- */
-function invert(M: number[][]): number[][] | null {
+export function invert(M: number[][]): number[][] | null {
   const n = M.length, A = M.map((r, i) => [...r, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]);
   for (let c = 0; c < n; c++) {
     let p = c;

@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import { cn } from "@/lib/utils";
+import { restorePresentation, setPresentation, usePresentation } from "@/lib/presentation";
 
 /** The four presentation sections, in speaking order. */
 export const SECTIONS = [
@@ -14,9 +16,18 @@ export const SECTIONS = [
 /** Numbered tabs at the top of each section, so each presenter can jump straight to theirs. */
 export function SectionNav() {
   const path = usePathname();
+  const present = usePresentation();
+  // Presentation mode applies to the research sections only; it is remembered for the next visit.
+  useEffect(() => { restorePresentation(); return () => { document.documentElement.dataset.present = ""; }; }, []);
+  useEffect(() => {
+    if (!present) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setPresentation(false); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [present]);
   return (
-    <nav aria-label="Research sections" className="-mx-5 overflow-x-auto border-b border-rule px-5 sm:mx-0 sm:px-0">
-      <ol className="flex min-w-max gap-6 sm:gap-8">
+    <nav aria-label="Research sections" className="no-print sticky top-0 z-30 -mx-5 flex items-center gap-6 overflow-x-auto border-b border-rule bg-paper px-5 sm:mx-0 sm:px-0">
+      <ol className="flex min-w-max flex-1 gap-6 sm:gap-8">
         {SECTIONS.map((s, i) => {
           const active = path.startsWith(s.href);
           return (
@@ -29,6 +40,11 @@ export function SectionNav() {
           );
         })}
       </ol>
+      <Link href="/summary" className="hidden shrink-0 py-3 text-sm text-ink-soft hover:text-ink lg:block">Printable summary</Link>
+      <button type="button" onClick={() => setPresentation(!present)} aria-pressed={present}
+        className="hidden shrink-0 py-3 text-sm text-ink-soft hover:text-ink md:block">
+        {present ? "Exit presentation mode" : "Presentation mode"}
+      </button>
     </nav>
   );
 }
@@ -40,9 +56,10 @@ export function SectionPager() {
   if (i < 0) return null;
   const prev = SECTIONS[i - 1], next = SECTIONS[i + 1];
   return (
-    <div className="mt-12 flex flex-wrap justify-between gap-4 border-t border-rule pt-6">
+    <div className="no-print mt-12 flex flex-wrap justify-between gap-4 border-t border-rule pt-6">
       {prev ? <Link href={prev.href} className="text-ink-soft hover:text-ink">← {i}. {prev.label}</Link> : <span />}
-      {next && <Link href={next.href} className="font-serif text-xl text-ink hover:text-burgundy-light">Next: {i + 2}. {next.label} →</Link>}
+      {next ? <Link href={next.href} className="font-serif text-xl text-ink hover:text-burgundy-light">Next: {i + 2}. {next.label} →</Link>
+        : <Link href="/summary" className="font-serif text-xl text-ink hover:text-burgundy-light">Printable research summary →</Link>}
     </div>
   );
 }

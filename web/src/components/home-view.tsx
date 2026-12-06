@@ -26,6 +26,9 @@ export function HomeView({ results }: { results: Results }) {
             <Button asChild size="lg"><Link href="/survey">Take the survey</Link></Button>
           </div>
           <p className="mt-5 text-sm text-ink-faint">12 questions, about 3 minutes, completely anonymous. For current Rutgers students.</p>
+          <p className="mt-8 max-w-[30rem] border-t border-rule pt-5 text-[0.9375rem] leading-relaxed text-ink-soft">
+            A student research project at <span className="text-ink">Rutgers University–New Brunswick</span> by <span className="text-ink">Syeda Rafia Shahid, Joshua Kim, Sami Karvan and Nitza Quezada</span>.
+          </p>
         </div>
         <HeroLoad />
       </section>

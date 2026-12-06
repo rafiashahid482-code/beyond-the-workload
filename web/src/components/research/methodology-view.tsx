@@ -1,7 +1,7 @@
 "use client";
 
 /** Section 1: Research methodology. Open to everyone; it describes the study, not the data. */
-import { HYPOTHESES, MIN_CORR, MIN_GROUP, TARGET_PER_GROUP, TARGET_TOTAL } from "@/lib/results";
+import { HYPOTHESES, MIN_CORR, MIN_COUNT, MIN_GROUP, TARGET_PER_GROUP, TARGET_TOTAL } from "@/lib/results";
 import { GROUPS, TARGET_GROUPS } from "@/lib/survey";
 import { Card, SectionHead, Table } from "@/components/results/shared";
 import { SectionPager } from "./section-nav";
@@ -27,7 +27,7 @@ const COLLECTION: [string, string][] = [
   ["Anonymity", "No names, NetIDs, RUIDs or email addresses are collected. Each response gets a random ID that is not linked to the person."],
   ["Storage", "Answers go to the website’s server and are stored in a secure Postgres database (Supabase). Raw responses are never public: only the research team can open them after signing in."],
   ["Quality control", "Responses from a browser that already submitted, or completed in under 20 seconds, are flagged for review before they count. Research-team test submissions are recorded separately and always left out of the analysis."],
-  ["Analysis", `Statistics are calculated live from the stored responses each time a results page loads, at α = 0.05. Group results need at least ${MIN_GROUP} responses per group and correlations need at least ${MIN_CORR} responses, so no result is shown from too little data.`],
+  ["Analysis", "Statistics are calculated live from the stored responses each time a results page loads, at α = 0.05. Stress is analyzed as an ordered 1–5 rating: Spearman correlations and Kruskal–Wallis tests (both corrected for tied answers), Holm adjustment for multiple tests, and a proportional-odds ordinal logistic regression for all factors together."],
 ];
 
 export function MethodologyView() {
@@ -54,7 +54,7 @@ export function MethodologyView() {
       <div className="mt-4">
         <Card title="What we predicted" note="All tests are two-sided at α = 0.05. The predicted direction is stated in advance; a hypothesis is only counted as supported if the result is significant and runs in that direction.">
           <Table left min="46rem" head={["", "Alternative hypothesis (H₁)", "Null hypothesis (H₀)", "Planned test"]}
-            rows={HYPOTHESES.map((h) => [<b key="id">{h.id}</b>, <span key="c" className="block text-left">{h.claim}</span>, <span key="h0" className="block text-left">{h.kind === "groups" ? h.h0 : `No relationship between ${h.title.toLowerCase()} and stress (ρ = 0).`}</span>, <span key="t" className="block text-left">{h.test}</span>])} />
+            rows={HYPOTHESES.map((h) => [<b key="id">{h.id}</b>, h.claim, h.kind === "groups" ? `${h.h0} Tested only when all four departments meet our reporting rule.` : `No relationship between ${h.title.toLowerCase()} and stress (ρ = 0).`, h.test])} />
         </Card>
       </div>
 
@@ -88,6 +88,19 @@ export function MethodologyView() {
             <p className="mt-2 text-base leading-relaxed text-ink-soft">{body}</p>
           </section>
         ))}
+      </div>
+
+      <h2 className="pt-10">Our reporting rules</h2>
+      <div className="mt-4">
+        <Card title="Minimum sample sizes we set for this study" note="These rules are our own choices for this project. They keep very small groups out of view (protecting anonymity) and stop us from reporting results from a handful of answers. Meeting a rule does not guarantee that a result is statistically reliable: results near the minimum still have wide confidence intervals and limited power.">
+          <Table left min="36rem" head={["What is reported", "Our minimum"]} rows={[
+            ["Any count shown on the site", `${MIN_COUNT} responses (smaller counts appear as “fewer than ${MIN_COUNT}”)`],
+            ["Averages, quartiles, histograms and confidence intervals", `${MIN_GROUP} responses (per group, for group results)`],
+            ["Correlations with stress (H2–H6)", `${MIN_CORR} responses`],
+            ["H1: comparison of majors", `${MIN_GROUP} responses in every one of the four target departments`],
+            ["Combined ordinal regression", "About 10 responses per model term (at least 50); stress levels with fewer than 10 responses are merged with a neighbor"],
+          ]} />
+        </Card>
       </div>
 
       <SectionPager />

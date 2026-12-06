@@ -28,6 +28,30 @@
   .link { @apply text-burgundy-light underline decoration-burgundy-light/40 hover:decoration-burgundy-light; }
 }
 
+/* Presentation mode (research sections): everything sized in rem grows by a quarter for projection. */
+html[data-present="1"] { font-size: 125%; }
+
+/* Printing: dark-on-white for paper, keep chart colors, hide site navigation. */
+@media print {
+  @page { margin: 16mm 14mm; }
+  html, body { background: #fff !important; font-size: 11pt; }
+  body, body * { color: #111 !important; border-color: #bbb !important; box-shadow: none !important; }
+  body .bg-card, body .bg-paper, body .bg-night, body .bg-paper-deep\/60, body .panel { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-break { break-before: page; }
+  .break-inside-avoid, tr, .recharts-wrapper { break-inside: avoid; }
+  .overflow-x-auto { overflow: visible !important; }
+  table { min-width: 0 !important; }
+  h1, h2, h3 { break-after: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .recharts-text, .recharts-label { fill: #222 !important; }
+  .recharts-cartesian-grid line { stroke: #ddd !important; }
+  .recharts-cartesian-axis-line { stroke: #999 !important; }
+  .bg-ink { background: #111 !important; }
+  body .bg-rule, body .bg-rule\/60 { background: #e8e8e8 !important; }
+  a { text-decoration: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
 }
