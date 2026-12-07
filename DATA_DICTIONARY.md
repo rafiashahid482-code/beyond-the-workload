@@ -2,7 +2,7 @@
 
 Survey version **v4**. One row per submission in the Supabase table `public.survey_responses`, and one row per response in the study CSV export.
 
-**Study dataset** = rows where `survey_version = 'v4'`, `status = 'valid'` and `is_test = false`. This is exactly what the Live Results page and the "Study dataset (CSV)" download use.
+**Study dataset** = rows where `survey_version = 'v4'`, `status = 'valid'` and `is_test = false`. This is exactly what the results pages and the "Study dataset (CSV)" download use.
 
 Every time-bound question refers to **the past seven days**. No names, emails, NetIDs or RUIDs are collected.
 

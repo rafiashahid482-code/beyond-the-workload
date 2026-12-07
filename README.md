@@ -1,101 +1,161 @@
 # Beyond the Workload
 
-A short anonymous survey for Rutgers students on the invisible workload of managing multiple responsibilities, with live results. Final project for an engineering statistics course at Rutgers University–New Brunswick.
+An anonymous survey of Rutgers University–New Brunswick students on academic workload, outside responsibilities, task switching, sleep and perceived stress, with live statistical analysis of the responses.
 
-Research team: Syeda Rafia Shahid, Joshua Kim, Sami Karvan, Nitza Quezada.
+**Research team:** Syeda Rafia Shahid, Joshua Kim, Sami Karvan, Nitza Quezada
+**Affiliation:** Rutgers University–New Brunswick
 
-## What the site does
+## Overview
 
-| Page | What it is |
+| Route | Purpose |
 |---|---|
-| `/` Home | One paragraph about the project and a button to start the survey |
-| `/survey` Take Survey | Enrollment confirmation, 12 questions, then the student's stress group, how their week compares, and an anonymous response ID |
-| `/results` Results | Charts and statistics from every valid response. Hidden until the student has submitted |
-| `/admin` | Research team only: review responses, download CSV and backups |
+| `/` | Project introduction and link to the survey |
+| `/survey` | Consent confirmation, the 12-question survey, then the participant's own summary compared with everyone so far |
+| `/methodology` | Section 1: objective, research questions, hypotheses, variables, target departments, data collection, reporting rules |
+| `/results` | Section 2: descriptive statistics, frequency tables, histograms, box plots |
+| `/analysis` | Section 3: hypothesis tests (H1–H6), correlations, ordinal logistic regression |
+| `/findings` | Section 4: findings, hypothesis verdicts, conclusion and limitations, generated from the live statistics |
+| `/summary` | Printable research summary with references |
+| `/admin` | Research-team area (sign-in required): review responses, CSV and JSON exports, database status |
 
-Everything is one Next.js app on Vercel with a Supabase (PostgreSQL) database. All statistics run inside the app, so there is no separate server to deploy.
+Sections 2–4 and the summary unlock in a browser after it has submitted the survey, so earlier results cannot influence answers. Research-team members open them from `/admin`.
 
-## The questionnaire (version v4)
+## Technology
 
-12 questions, about 3 minutes. Every time-bound question refers to the past seven days. Full details are in `DATA_DICTIONARY.md`.
+- **Next.js 14** (App Router, React 18, TypeScript), deployed on **Vercel**
+- **Supabase** (PostgreSQL + Auth) for storage and researcher sign-in
+- **Tailwind CSS** for styling, **Recharts** for charts, **Zod** for input validation
+- **Vitest** for tests; all statistics are implemented in TypeScript (`web/src/lib/stats.ts`, `web/src/lib/ordinal.ts`, `web/src/lib/results.ts`)
+
+## Project structure
+
+```
+.
+├── README.md
+├── DATA_DICTIONARY.md          Every variable, its scale and how it is analyzed
+├── supabase/
+│   └── schema.sql              Tables, rate-limit function, Row Level Security
+├── .github/workflows/ci.yml    Type check, tests and build on every push
+└── web/                        The Next.js application (Vercel root directory)
+    ├── .env.example            Required environment variables
+    ├── package.json, package-lock.json
+    ├── next.config.mjs, tailwind.config.ts, tsconfig.json, vitest.config.ts
+    ├── src/
+    │   ├── app/                Pages and API routes
+    │   │   ├── api/submit      Validates and stores a survey response
+    │   │   ├── api/results     Public, aggregated statistics (no individual responses)
+    │   │   └── api/admin/*     Researcher-only: responses, export, database health
+    │   ├── components/         Survey, results sections, admin, layout
+    │   ├── lib/
+    │   │   ├── survey.ts       Questionnaire definition (v4)
+    │   │   ├── validation.ts   Server-side validation of submissions
+    │   │   ├── scoring.ts      Descriptive stress groups (low / moderate / elevated)
+    │   │   ├── stats.ts        Statistical functions
+    │   │   ├── ordinal.ts      Proportional-odds ordinal logistic regression and Brant test
+    │   │   └── results.ts      Builds every table, test and hypothesis verdict
+    │   └── middleware.ts       Researcher session refresh on /admin routes
+    └── tests/                  Unit tests and reference data generated with SciPy / statsmodels
+```
+
+## Questionnaire (version v4)
+
+12 questions, about three minutes. Every time-bound question refers to the past seven days. See `DATA_DICTIONARY.md` for full definitions.
 
 1. Primary department or major
 2. Academic year
-3. Stress, 1–5 (primary outcome)
+3. Perceived stress, 1–5 (outcome)
 4. Hours attending classes and labs
 5. Hours studying outside class
 6. Hours at a paid job
-7. Types of outside responsibilities (select all). The number of categories is calculated automatically.
-8. Task switching within the same day (with an example)
+7. Types of outside responsibilities (select all); the number of categories is calculated
+8. Task switching within the same day
 9. Worry about missing a deadline
 10. Minutes per day spent planning
 11. Average sleep per night
 12. Biggest source of stress
 
-**Stress groups (descriptive only):** 1–2 low, 3 moderate, 4–5 elevated perceived stress. Every analysis uses the original 1–5 rating, and the groups are not a clinical assessment.
+No names, email addresses, NetIDs, RUIDs or IP addresses are stored.
 
-**Results stay hidden until a student submits**, so earlier findings can't influence answers. The home page only shows how many people have taken it. Research-team members can open results from `/admin`.
+## Statistical methods
 
-## Statistics
+All tests are two-sided at α = 0.05 and recalculate from the database on every request.
 
-- Descriptive statistics with t-based 95% CIs, plus stress-group shares with Wilson CIs
-- Spearman correlations with stress for 8 factors, with 95% CIs and Holm-adjusted p-values (8 tests run at once)
-- Department comparison: **Kruskal–Wallis is the primary test** (ε²), followed by Dunn's pairwise tests with Holm correction when significant. One-way and Welch's ANOVA are supplementary, with Levene and Shapiro–Wilk checks saying whether ANOVA is reasonable.
-- Engineering majors: ISE vs. other engineering (Welch's t, Hedges' g)
-- Multiple regression with standardized β, VIF, residual checks and Holm-adjusted p-values
-- A visible limitations section: convenience sampling, self-report, unequal group sizes, correlation vs. causation
+- **Descriptive statistics:** n, mean, SD, min, quartiles (linear interpolation, Hyndman–Fan type 7), median, max, IQR, t-based 95% CI for the mean; Wilson 95% CIs for proportions; frequency tables, histograms and Tukey box plots.
+- **H1 (stress across majors):** Kruskal–Wallis with tie correction (ε² effect size) and Dunn's pairwise tests with Holm adjustment; one-way and Welch's ANOVA as supplementary tests with Levene and Shapiro–Wilk checks. H1 is tested only when all four target departments meet the reporting rule; otherwise a partial comparison is reported separately.
+- **H2–H6 (workload, paid work, responsibilities, task switching, sleep):** Spearman's ρ with average ranks for ties, 95% CI (Fisher z with the Bonett–Wright standard error), Holm adjustment across eight factors.
+- **All factors together:** proportional-odds ordinal logistic regression (odds ratios, Wald tests, likelihood-ratio test, McFadden R²) with Brant's test of the proportional-odds assumption; ordinary least squares as a supplementary model.
+- **Reporting rules** (minimums chosen for this study, not guarantees of reliability): counts under 5 are hidden; group statistics need 10 responses per group; correlations need 20; regression needs about 10 responses per model term (at least 50).
 
-`web/tests/stats.test.ts` checks every method against SciPy, statsmodels and scikit-posthocs.
+`web/tests/` checks every method against SciPy, statsmodels and scikit-posthocs, including data with many tied ordinal responses. The Python scripts in `web/tests/fixtures/` regenerate the reference values.
 
 ## Data protection
 
-- Row Level Security is on for every table with no public policies. The public can't read or write the database directly. Only the server writes responses and returns group results.
-- The CSV export requires a researcher sign-in. Individual responses are never shown publicly.
+- Row Level Security is enabled on every table with no policies, so the public Supabase keys cannot read or write any table. Only the Next.js server, using the service-role key, stores responses and returns aggregated results.
+- Individual responses and CSV exports are available only to signed-in researchers on the `admin_users` allow-list.
+- Submissions are rate-limited per network using a salted one-way hash; the raw IP address is never stored.
 
-## Setup
+## Running locally
 
-### 1. Supabase
-1. Create a project at supabase.com.
-2. SQL Editor: run `supabase/schema.sql`, then `supabase/survey-v4.sql`. `survey-v4.sql` is safe to run on an existing database: it adds the new columns and never deletes rows.
-3. Authentication → Users → Add user for each researcher. Turn off public sign-ups under Authentication → Providers.
-4. Allow-list them (lowercase emails):
-   ```sql
-   insert into public.admin_users (email) values ('you@scarletmail.rutgers.edu');
-   ```
-5. Project Settings → API: copy the URL, anon key and service-role key.
-
-### 2. Vercel
-1. Push this folder to GitHub.
-2. Vercel → Add New Project → import the repo → set **Root Directory** to `web`.
-3. Add every variable from `web/.env.example` with real values.
-4. Deploy.
-
-### 3. Verify the real database before sharing the link
-Do this on the deployed site, with your own Supabase project:
-
-1. Sign in at `/admin`. The **Database connection** panel should show your Supabase host (`xxxx.supabase.co`) and "Connected".
-2. On your phone, open `/survey?test=1` and submit. `?test=1` marks it as a test record: saved, but kept out of the study.
-3. On a laptop, open `/survey?test=1` in a different browser and submit again.
-4. Back on `/admin`, press **Check again**: Test records should go up by 2 and Different browsers by 2. Choose "Test records" in the filter to see both forms.
-5. Submit once more from the same phone. It should appear as a second valid test record.
-6. Download **Every record (CSV)**: your test rows appear with `is_test = true`. Download **Study dataset (CSV)**: they are not there.
-7. In Supabase → Table Editor → `survey_responses`, confirm the same rows are stored there.
-
-Test records never appear in the results or the study CSV, so you don't need to delete them. Any response can also be marked as a test record from its card on `/admin`.
-
-### Custom domain
-Vercel → Project → Settings → Domains. Add the domain, create the DNS records it shows at your registrar, then update `NEXT_PUBLIC_SITE_URL` and redeploy.
-
-## Run locally
+Requirements: Node.js 20 and a Supabase project (see below).
 
 ```bash
 cd web
-cp .env.example .env.local   # fill in your Supabase values
+cp .env.example .env.local    # fill in the values described below
 npm install
-npm run dev                  # http://localhost:3000
-npm test                     # statistics, validation and results tests
+npm run dev                   # http://localhost:3000
 ```
 
-## Before collecting data
+Other commands:
 
-Check whether your course or Rutgers requires IRB review for surveying students, especially if results will be presented outside the class.
+```bash
+npm test             # statistics, validation and results tests
+npm run typecheck    # TypeScript checks
+npm run build        # production build
+```
+
+### Environment variables (`web/.env.local` locally, Project Settings → Environment Variables on Vercel)
+
+| Variable | Description |
+|---|---|
+| `NEXT_PUBLIC_SITE_URL` | Public address of the site (page metadata) |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon (public) key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase service-role key. Server only: never prefix with `NEXT_PUBLIC_` and never commit it |
+| `RESPONSE_HASH_SALT` | Random secret for one-way hashes, e.g. `openssl rand -hex 32` |
+| `SUBMISSION_DAILY_LIMIT` | Maximum submissions per network per day (default 200) |
+
+## Deployment
+
+### 1. Supabase
+1. Create a project at supabase.com.
+2. In the SQL editor, run `supabase/schema.sql`.
+3. Under Authentication → Users, add an account for each researcher, then turn off public sign-ups under Authentication → Sign In / Providers.
+4. Add each researcher to the allow-list (lowercase email):
+   ```sql
+   insert into public.admin_users (email) values ('researcher@example.edu');
+   ```
+5. From Project Settings → API, copy the project URL, the anon key and the service-role key.
+
+### 2. Vercel
+1. Push the repository to GitHub.
+2. In Vercel, choose Add New → Project, import the repository and set **Root Directory** to `web`.
+3. Add the environment variables listed above.
+4. Deploy. Later pushes to the `main` branch deploy automatically.
+
+### 3. Verify the deployment
+1. Sign in at `/admin`; the Database connection panel should show the Supabase host and "Connected".
+2. Open `/survey?test=1` and submit. The response is stored as a test record and never included in the results or the study CSV.
+3. On `/admin`, press **Check again**: the test-record count increases. Filter by "Test records" to view the form.
+4. Download **Study dataset (CSV)** (test records excluded) and **Every record (CSV)** (test records included with `is_test = true`).
+
+## Data exports
+
+- **Study dataset (CSV):** valid, non-test responses to the current survey. This is the dataset every statistic on the site uses.
+- **Every record (CSV):** all stored records with their status.
+- **Backup (JSON):** full backup of stored records.
+
+Variable definitions are in `DATA_DICTIONARY.md`.
+
+## Third-party software
+
+Dependencies are installed from npm (`web/package.json`); each package's license is distributed with the package in `node_modules`. Fonts (Newsreader, Public Sans) are served by Google Fonts under the SIL Open Font License.

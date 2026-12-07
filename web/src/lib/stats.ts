@@ -1,5 +1,5 @@
 /**
- * Statistics used on the Live Results page. Everything is computed from the
+ * Statistics used on the results pages. Everything is computed from the
  * submitted responses; results are checked against SciPy and statsmodels in
  * tests/stats.test.ts.
  */

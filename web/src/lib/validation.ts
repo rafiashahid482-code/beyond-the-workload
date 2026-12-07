@@ -43,8 +43,5 @@ export const submissionSchema = z
 
 export type Submission = z.infer<typeof submissionSchema>;
 
-/** Responses finished faster than this are saved but held for review. */
-export const MIN_PLAUSIBLE_SECONDS = 20;
-
 /** Number of responsibility categories selected ("None of these" counts as 0). */
 export const countCategories = (cats: string[]) => cats.filter((c) => c !== NO_RESPONSIBILITIES).length;

@@ -1,5 +1,6 @@
 # Independent reference answers for tied ordinal data (SciPy, statsmodels, scikit-posthocs).
 # Test data only: generated here, never stored in the study database or shown on the site.
+import os
 import json, numpy as np, pandas as pd
 from scipy import stats
 import statsmodels.api as sm
@@ -79,5 +80,5 @@ for m in range(1, Jm1):
 db = D @ beta
 chi2 = float(db @ np.linalg.inv(D @ Vfull @ D.T) @ db)
 out['brant'] = dict(chi2=chi2, df=(Jm1 - 1) * p_, p=float(stats.chi2.sf(chi2, (Jm1 - 1) * p_)))
-json.dump(out, open('tests/fixtures/ordinal-reference.json', 'w'), default=float)
+json.dump(out, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ordinal-reference.json'), 'w'), default=float)
 print('stress counts', np.bincount(stress)[1:], 'brant', out['brant'], 'kruskal', out['kruskal'])

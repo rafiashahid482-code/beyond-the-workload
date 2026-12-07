@@ -1,4 +1,5 @@
 # Builds a reference dataset and the SciPy / statsmodels answers the TypeScript engine must reproduce.
+import os
 import json, numpy as np, pandas as pd
 from scipy import stats
 import statsmodels.formula.api as smf
@@ -34,5 +35,5 @@ out['dunn_holm']={f'{a}|{b}':float(d.loc[a,b]) for a in ['engineering','cs','pol
 from statsmodels.stats.multitest import multipletests
 ps=[.01,.04,.03,.2,.005]; out['holm_in']=ps; out['holm_out']=list(multipletests(ps,method='holm')[1])
 out['wilson']=list(__import__('statsmodels.stats.proportion',fromlist=['x']).proportion_confint(50,120,method='wilson'))
-json.dump(out,open('/home/claude/work/beyond-the-workload/web/tests/fixtures/scipy-reference.json','w'),default=float)
+json.dump(out,open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'scipy-reference.json'),'w'),default=float)
 print('ok', m.rsquared)
