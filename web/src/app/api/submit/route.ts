@@ -31,12 +31,10 @@ export async function POST(req: Request) {
   if (!allowed) return NextResponse.json({ error: "Too many submissions from this network today. Please try again tomorrow." }, { status: 429 });
 
   const clientHash = saltedHash(s.client_token, "client");
-  // Repeat submissions from the same browser are flagged. Test records never count against real ones.
-  const { count } = await db.from(TABLE).select("id", { count: "exact", head: true }).eq("client_hash", clientHash).eq("is_test", s.is_test);
+  // Several people may take the survey on the same device, so repeat submissions are accepted as normal responses.
   let status: "valid" | "flagged" = "valid";
   let flag_reason: string | null = null;
-  if ((count ?? 0) > 0) [status, flag_reason] = ["flagged", "repeat_browser"];
-  else if (s.completion_seconds < MIN_PLAUSIBLE_SECONDS) [status, flag_reason] = ["flagged", "fast_completion"];
+  if (s.completion_seconds < MIN_PLAUSIBLE_SECONDS) [status, flag_reason] = ["flagged", "fast_completion"];
 
   const classification = classify(s.stress);
   const { data, error } = await db

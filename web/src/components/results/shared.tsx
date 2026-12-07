@@ -133,7 +133,7 @@ function ResultsLocked({ n }: { n: number }) {
         <h1 className="mt-2 text-title">This section unlocks after you take the survey</h1>
         <p className="lede mt-5">We keep everyone’s answers hidden until you’ve submitted yours, so what other students said can’t influence how you describe your own week.</p>
         <div className="mt-8"><Button asChild size="lg"><Link href="/survey">Take the survey</Link></Button></div>
-        <p className="mt-6 text-sm text-ink-faint">Already took it on another device? Results unlock in the browser you used to submit. {n > 1 && <>The <Link className="link" href="/methodology">methodology</Link> is open to everyone.</>}</p>
+        {n > 1 && <p className="mt-6 text-sm text-ink-faint">The <Link className="link" href="/methodology">methodology</Link> is open to everyone.</p>}
       </div>
     </div>
   );

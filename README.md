@@ -50,7 +50,7 @@ Everything is one Next.js app on Vercel with a Supabase (PostgreSQL) database. A
 ## Data protection
 
 - Row Level Security is on for every table with no public policies. The public can't read or write the database directly. Only the server writes responses and returns group results.
-- Repeat submissions from the same browser, and surveys finished in under 20 seconds, are saved as "flagged" and left out of the results until a researcher marks them valid.
+- Surveys finished in under 20 seconds are saved as "flagged" and left out of the results until a researcher marks them valid.
 - The CSV export requires a researcher sign-in. Individual responses are never shown publicly.
 
 ## Setup
@@ -78,7 +78,7 @@ Do this on the deployed site, with your own Supabase project:
 2. On your phone, open `/survey?test=1` and submit. `?test=1` marks it as a test record: saved, but kept out of the study.
 3. On a laptop, open `/survey?test=1` in a different browser and submit again.
 4. Back on `/admin`, press **Check again**: Test records should go up by 2 and Different browsers by 2. Choose "Test records" in the filter to see both forms.
-5. Submit once more from the same phone. It should appear as flagged with `repeat_browser`.
+5. Submit once more from the same phone. It should appear as a second valid test record.
 6. Download **Every record (CSV)**: your test rows appear with `is_test = true`. Download **Study dataset (CSV)**: they are not there.
 7. In Supabase → Table Editor → `survey_responses`, confirm the same rows are stored there.
 

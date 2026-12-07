@@ -34,10 +34,10 @@ Every time-bound question refers to **the past seven days**. No names, emails, N
 | `submitted_date` (`created_at`) | date (export) / timestamp (database) | | Data-collection timeline. The export rounds to the day. |
 | `survey_version` | text | `v4` for the current survey | Separates the current questionnaire from earlier versions. Only `v4` is analyzed. |
 | `status` | text | `valid`, `flagged`, `excluded` | Quality control. Only `valid` rows are analyzed. |
-| `flag_reason` | text, nullable | `repeat_browser` (same browser already submitted), `fast_completion` (under 20 seconds) | Explains why a response is waiting for review. |
+| `flag_reason` | text, nullable | `fast_completion` (under 20 seconds) | Explains why a response is waiting for review. |
 | `is_test` | boolean | `true` for research-team test runs (survey opened with `?test=1`) | Test records are always left out of the results and the study CSV. |
 | `completion_seconds` (database only) | integer | Seconds from starting to submitting | Quality control (fast-completion flag). |
-| `client_hash` (database only, never exported) | text | One-way salted hash of a random browser token | Duplicate detection. Cannot be traced to a person. |
+| `client_hash` (database only, never exported) | text | One-way salted hash of a random browser token | Not used in the analysis. Cannot be traced to a person. |
 | `admin_note` (database only) | text | Optional note when a researcher excludes a response | Audit trail. |
 
 ## How the variables are analyzed

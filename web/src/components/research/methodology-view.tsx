@@ -26,7 +26,7 @@ const COLLECTION: [string, string][] = [
   ["Participants and sampling", "Current Rutgers–New Brunswick students who chose to take part through the survey link (a voluntary convenience sample). Each participant confirms they are a current student before starting."],
   ["Anonymity", "No names, NetIDs, RUIDs or email addresses are collected. Each response gets a random ID that is not linked to the person."],
   ["Storage", "Answers go to the website’s server and are stored in a secure Postgres database (Supabase). Raw responses are never public: only the research team can open them after signing in."],
-  ["Quality control", "Responses from a browser that already submitted, or completed in under 20 seconds, are flagged for review before they count. Research-team test submissions are recorded separately and always left out of the analysis."],
+  ["Quality control", "Responses completed in under 20 seconds are flagged for review before they count. Research-team test submissions are recorded separately and always left out of the analysis."],
   ["Analysis", "Statistics are calculated live from the stored responses each time a results page loads, at α = 0.05. Stress is analyzed as an ordered 1–5 rating: Spearman correlations and Kruskal–Wallis tests (both corrected for tied answers), Holm adjustment for multiple tests, and a proportional-odds ordinal logistic regression for all factors together."],
 ];
 
