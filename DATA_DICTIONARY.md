@@ -33,8 +33,8 @@ Every time-bound question refers to **the past seven days**. No names, emails, N
 | `response_id` (`id` in the database) | UUID | Random | Unique anonymous ID shown to the student after submitting. Lets the team find and remove a response on request. Not linked to identity. |
 | `submitted_date` (`created_at`) | date (export) / timestamp (database) | | Data-collection timeline. The export rounds to the day. |
 | `survey_version` | text | `v4` for the current survey | Separates the current questionnaire from earlier versions. Only `v4` is analyzed. |
-| `status` | text | `valid`, `flagged`, `excluded` | Quality control. Only `valid` rows are analyzed. |
-| `flag_reason` | text, nullable | `fast_completion` (under 20 seconds) | Explains why a response is waiting for review. |
+| `status` | text | `valid`, `flagged`, `excluded` | New responses are saved as `valid` automatically. A researcher can exclude a response from the admin page. Only `valid` rows are analyzed. |
+| `flag_reason` | text, nullable | Empty for new responses | Kept for older records only. |
 | `is_test` | boolean | `true` for research-team test runs (survey opened with `?test=1`) | Test records are always left out of the results and the study CSV. |
 | `completion_seconds` (database only) | integer | Seconds from starting to submitting | Quality control (fast-completion flag). |
 | `client_hash` (database only, never exported) | text | One-way salted hash of a random browser token | Not used in the analysis. Cannot be traced to a person. |

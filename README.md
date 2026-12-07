@@ -50,7 +50,6 @@ Everything is one Next.js app on Vercel with a Supabase (PostgreSQL) database. A
 ## Data protection
 
 - Row Level Security is on for every table with no public policies. The public can't read or write the database directly. Only the server writes responses and returns group results.
-- Surveys finished in under 20 seconds are saved as "flagged" and left out of the results until a researcher marks them valid.
 - The CSV export requires a researcher sign-in. Individual responses are never shown publicly.
 
 ## Setup

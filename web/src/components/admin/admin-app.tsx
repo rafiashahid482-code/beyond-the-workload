@@ -97,7 +97,7 @@ export function AdminApp({ email }: { email: string }) {
               <div key={k} className="bg-card p-4"><dt className="text-sm text-ink-faint">{k}</dt><dd className="text-2xl font-semibold tabular-nums">{v}</dd></div>
             ))}
           </dl>
-          <p className="mt-2 text-sm text-ink-faint">Flagged responses (finished in under 20 seconds) are left out of the live results until you mark them valid.</p>
+          <p className="mt-2 text-sm text-ink-faint">Every new response is approved automatically. Excluded and flagged responses are left out of the live results until you mark them valid.</p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <select value={filter} onChange={(e) => { setPage(0); setFilter(e.target.value); }} className="h-10 rounded-[3px] border border-rule bg-card px-2 text-sm">

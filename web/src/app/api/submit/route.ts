@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { submissionSchema, MIN_PLAUSIBLE_SECONDS, countCategories } from "@/lib/validation";
+import { submissionSchema, countCategories } from "@/lib/validation";
 import { NO_RESPONSIBILITIES } from "@/lib/survey";
 import { classify } from "@/lib/scoring";
 import { dbConfigured, env } from "@/lib/env";
@@ -31,10 +31,9 @@ export async function POST(req: Request) {
   if (!allowed) return NextResponse.json({ error: "Too many submissions from this network today. Please try again tomorrow." }, { status: 429 });
 
   const clientHash = saltedHash(s.client_token, "client");
-  // Several people may take the survey on the same device, so repeat submissions are accepted as normal responses.
-  let status: "valid" | "flagged" = "valid";
-  let flag_reason: string | null = null;
-  if (s.completion_seconds < MIN_PLAUSIBLE_SECONDS) [status, flag_reason] = ["flagged", "fast_completion"];
+  // Every response is approved automatically, whatever the device or completion time.
+  const status = "valid";
+  const flag_reason: string | null = null;
 
   const classification = classify(s.stress);
   const { data, error } = await db
