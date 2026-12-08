@@ -23,13 +23,11 @@ export async function GET() {
     count((q) => q.eq("status", "flagged").eq("is_test", false)),
   ]);
   const { data: latest } = await db.from(TABLE).select("created_at").order("created_at", { ascending: false }).limit(1);
-  const { data: hashes } = await db.from(TABLE).select("client_hash").not("client_hash", "is", null).limit(5000);
   return NextResponse.json({
     ok: true,
     host: hostOf(env.supabaseUrl),
     table: TABLE,
     total, study, tests, flagged,
-    browsers: new Set((hashes ?? []).map((h) => h.client_hash)).size,
     latest: latest?.[0]?.created_at ?? null,
     checkedAt: new Date().toISOString(),
     ms: Date.now() - started,
